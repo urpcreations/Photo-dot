@@ -35,7 +35,7 @@ const vt=document.createElement('canvas');
 let pending=null;
 function stopVideo(){if(pending){pending.pause();URL.revokeObjectURL(pending.src);pending.remove();pending=vid=null}}
 function cover(g,src,sw,sh,w,ht){
-  const k=Math.max(w/sw,ht/sh);
+  const k=Math.min(w/sw,ht/sh);
   g.drawImage(src,(w-sw*k)/2,(ht-sh*k)/2,sw*k,sh*k);
 }
 function fit(src,sw,sh,t){
@@ -96,7 +96,7 @@ document.getElementById('vf').onchange=e=>{
   };
   v.onerror=fail;
   v.src=URL.createObjectURL(file);
-  v.defaultPlaybackRate=v.playbackRate=0.75;
+  v.defaultPlaybackRate=v.playbackRate=1;
   v.play().catch(fail);
 };
 function recolor(){
