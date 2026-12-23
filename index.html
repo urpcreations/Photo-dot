@@ -15,6 +15,9 @@ canvas{width:100%;max-width:420px;aspect-ratio:1;background:#000;border-radius:1
 label,button{display:inline-block;background:var(--btn);color:#fff;border:0;border-radius:8px;padding:14px 18px;font:600 16px system-ui,sans-serif;margin:4px;cursor:pointer}
 input{position:absolute;opacity:0;width:1px;height:1px}
 label:focus-within{outline:3px solid var(--ink)}
+body.full{padding:0;background:#000;overflow:hidden}
+body.full h1,body.full label,body.full button{display:none}
+body.full canvas{position:fixed;inset:0;width:100%;height:100%;max-width:none;margin:0;border-radius:0;aspect-ratio:auto;object-fit:cover}
 </style>
 </head>
 <body>
@@ -25,29 +28,36 @@ label:focus-within{outline:3px solid var(--ink)}
 <button id="r">Dobara chalao</button>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
-let dots=[],vid=null;
-const vt=document.createElement('canvas');vt.width=vt.height=300;
+let dots=[],vid=null,cols=80,rows=80;
+const shape=()=>Math.max(screen.height,innerHeight)/Math.min(screen.width,innerWidth);
+const vt=document.createElement('canvas');
 function stopVideo(){if(vid){vid.pause();URL.revokeObjectURL(vid.src);vid=null}}
-function frame(){
-  const w=vid.videoWidth,h=vid.videoHeight,s=Math.min(w,h);
-  vt.getContext('2d').drawImage(vid,(w-s)/2,(h-s)/2,s,s,0,0,300,300);
+function cover(g,src,sw,sh,w,ht){
+  const k=Math.max(w/sw,ht/sh);
+  g.drawImage(src,(w-sw*k)/2,(ht-sh*k)/2,sw*k,sh*k);
 }
-function scatter(){for(const d of dots){d.x=Math.random()*600;d.y=Math.random()*600}}
+function fit(src,sw,sh,t){
+  t.width=300;t.height=Math.round(300*shape());
+  cover(t.getContext('2d'),src,sw,sh,t.width,t.height);
+  return t;
+}
+function frame(){fit(vid,vid.videoWidth,vid.videoHeight,vt)}
+function pixels(src){
+  const t=document.createElement('canvas');t.width=cols;t.height=rows;
+  const g=t.getContext('2d',{willReadFrequently:true});g.drawImage(src,0,0,cols,rows);
+  return g.getImageData(0,0,cols,rows).data;
+}
+function scatter(){for(const d of dots){d.x=Math.random()*c.width;d.y=Math.random()*c.height}}
 function make(src){
-  const t=document.createElement('canvas');t.width=t.height=100;
-  const g=t.getContext('2d');g.drawImage(src,0,0,100,100);
-  const p=g.getImageData(0,0,100,100).data;dots=[];
-  for(let i=0;i<10000;i++){
+  rows=Math.round(cols*src.height/src.width);
+  c.width=600;c.height=rows*7.5;
+  const p=pixels(src);dots=[];
+  for(let i=0;i<cols*rows;i++){
     if(p[i*4+3]<50)continue;
-    dots.push({tx:(i%100)*6+3,ty:Math.floor(i/100)*6+3,x:0,y:0,s:.02+Math.random()*.05,col:`rgb(${p[i*4]},${p[i*4+1]},${p[i*4+2]})`});
+    const col=i%cols,row=Math.floor(i/cols);
+    dots.push({i,tx:col*7.5+3.75,ty:row*7.5+3.75,x:0,y:0,s:.02+Math.random()*.05,col:`rgb(${p[i*4]},${p[i*4+1]},${p[i*4+2]})`});
   }
   scatter();
-}
-function crop(img){
-  const s=Math.min(img.width,img.height),t=document.createElement('canvas');
-  t.width=t.height=300;
-  t.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,300,300);
-  return t;
 }
 function heart(){
   const t=document.createElement('canvas');t.width=t.height=100;
@@ -59,7 +69,7 @@ document.getElementById('f').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
   stopVideo();
   const img=new Image();
-  img.onload=()=>{make(crop(img));URL.revokeObjectURL(img.src)};
+  img.onload=()=>{document.body.classList.add('full');make(fit(img,img.width,img.height,document.createElement('canvas')));URL.revokeObjectURL(img.src)};
   img.onerror=()=>alert0();
   img.src=URL.createObjectURL(file);
 };
@@ -69,24 +79,31 @@ document.getElementById('vf').onchange=e=>{
   stopVideo();
   const v=document.createElement('video');
   v.muted=v.loop=v.playsInline=true;
-  v.onloadeddata=()=>{vid=v;frame();make(vt);v.play()};
+  v.onloadeddata=()=>{vid=v;document.body.classList.add('full');frame();make(vt);v.play()};
   v.onerror=()=>{document.querySelector('h1').textContent='Yeh video nahi khuli, doosri chuno'};
   v.src=URL.createObjectURL(file);
 };
 function recolor(){
   frame();
-  const t=document.createElement('canvas');t.width=t.height=100;
-  const g=t.getContext('2d',{willReadFrequently:true});g.drawImage(vt,0,0,100,100);
-  const p=g.getImageData(0,0,100,100).data;
-  for(const d of dots){const i=(Math.floor(d.ty/6)*100+Math.floor(d.tx/6))*4;d.col=`rgb(${p[i]},${p[i+1]},${p[i+2]})`}
+  const p=pixels(vt);
+  for(const d of dots){const i=d.i*4;d.col=`rgb(${p[i]},${p[i+1]},${p[i+2]})`}
 }
+c.onclick=()=>{
+  if(!document.body.classList.contains('full'))return;
+  const el=document.documentElement;
+  if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+  scatter();
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement){stopVideo();document.body.classList.remove('full');make(heart())}
+});
 document.getElementById('r').onclick=scatter;
 (function draw(){
   if(vid&&vid.readyState>1)recolor();
-  x.clearRect(0,0,600,600);
+  x.clearRect(0,0,c.width,c.height);
   for(const d of dots){
     d.x+=(d.tx-d.x)*d.s;d.y+=(d.ty-d.y)*d.s;
-    x.fillStyle=d.col;x.fillRect(d.x-2.5,d.y-2.5,5,5);
+    x.fillStyle=d.col;x.fillRect(d.x-3.2,d.y-3.2,6.4,6.4);
   }
   requestAnimationFrame(draw);
 })();
