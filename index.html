@@ -21,10 +21,17 @@ label:focus-within{outline:3px solid var(--ink)}
 <h1>Photo se dots</h1>
 <canvas id="c" width="600" height="600"></canvas>
 <label>Photo chuno<input type="file" id="f" accept="image/*"></label>
+<label>Video chuno<input type="file" id="vf" accept="video/*"></label>
 <button id="r">Dobara chalao</button>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
-let dots=[];
+let dots=[],vid=null;
+const vt=document.createElement('canvas');vt.width=vt.height=300;
+function stopVideo(){if(vid){vid.pause();URL.revokeObjectURL(vid.src);vid=null}}
+function frame(){
+  const w=vid.videoWidth,h=vid.videoHeight,s=Math.min(w,h);
+  vt.getContext('2d').drawImage(vid,(w-s)/2,(h-s)/2,s,s,0,0,300,300);
+}
 function scatter(){for(const d of dots){d.x=Math.random()*600;d.y=Math.random()*600}}
 function make(src){
   const t=document.createElement('canvas');t.width=t.height=100;
@@ -50,14 +57,32 @@ function heart(){
 }
 document.getElementById('f').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
+  stopVideo();
   const img=new Image();
   img.onload=()=>{make(crop(img));URL.revokeObjectURL(img.src)};
   img.onerror=()=>alert0();
   img.src=URL.createObjectURL(file);
 };
 function alert0(){document.querySelector('h1').textContent='Yeh photo nahi khuli, doosri chuno'}
+document.getElementById('vf').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  stopVideo();
+  const v=document.createElement('video');
+  v.muted=v.loop=v.playsInline=true;
+  v.onloadeddata=()=>{vid=v;frame();make(vt);v.play()};
+  v.onerror=()=>{document.querySelector('h1').textContent='Yeh video nahi khuli, doosri chuno'};
+  v.src=URL.createObjectURL(file);
+};
+function recolor(){
+  frame();
+  const t=document.createElement('canvas');t.width=t.height=100;
+  const g=t.getContext('2d',{willReadFrequently:true});g.drawImage(vt,0,0,100,100);
+  const p=g.getImageData(0,0,100,100).data;
+  for(const d of dots){const i=(Math.floor(d.ty/6)*100+Math.floor(d.tx/6))*4;d.col=`rgb(${p[i]},${p[i+1]},${p[i+2]})`}
+}
 document.getElementById('r').onclick=scatter;
 (function draw(){
+  if(vid&&vid.readyState>1)recolor();
   x.clearRect(0,0,600,600);
   for(const d of dots){
     d.x+=(d.tx-d.x)*d.s;d.y+=(d.ty-d.y)*d.s;
