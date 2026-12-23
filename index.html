@@ -31,7 +31,8 @@ const c=document.getElementById('c'),x=c.getContext('2d');
 let dots=[],vid=null,cols=80,rows=80;
 const shape=()=>Math.max(screen.height,innerHeight)/Math.min(screen.width,innerWidth);
 const vt=document.createElement('canvas');
-function stopVideo(){if(vid){vid.pause();URL.revokeObjectURL(vid.src);vid=null}}
+let pending=null;
+function stopVideo(){if(pending){pending.pause();URL.revokeObjectURL(pending.src);pending.remove();pending=vid=null}}
 function cover(g,src,sw,sh,w,ht){
   const k=Math.max(w/sw,ht/sh);
   g.drawImage(src,(w-sw*k)/2,(ht-sh*k)/2,sw*k,sh*k);
@@ -78,10 +79,24 @@ document.getElementById('vf').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
   stopVideo();
   const v=document.createElement('video');
-  v.muted=v.loop=v.playsInline=true;
-  v.onloadeddata=()=>{vid=v;document.body.classList.add('full');frame();make(vt);v.play()};
-  v.onerror=()=>{document.querySelector('h1').textContent='Yeh video nahi khuli, doosri chuno'};
+  pending=v;
+  v.muted=v.defaultMuted=v.loop=v.playsInline=v.autoplay=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');
+  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+  document.body.appendChild(v);
+  const fail=()=>{if(pending!==v)return;stopVideo();document.body.classList.remove('full');document.querySelector('h1').textContent='Yeh video nahi chali, doosri chuno'};
+  v.onplaying=()=>{
+    const start=()=>{
+      if(pending!==v||vid)return;
+      if(!v.videoWidth){fail();return}
+      vid=v;document.body.classList.add('full');frame();make(vt);
+    };
+    v.requestVideoFrameCallback?v.requestVideoFrameCallback(start):setTimeout(start,200);
+  };
+  v.onerror=fail;
   v.src=URL.createObjectURL(file);
+  v.defaultPlaybackRate=v.playbackRate=0.5;
+  v.play().catch(fail);
 };
 function recolor(){
   frame();
